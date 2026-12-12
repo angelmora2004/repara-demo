@@ -33,3 +33,13 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Herramientas de agentes y skills locales (instaladas en esta máquina)
+.agents/
+.atl/
+.opencode/
+.claude/
+.codex/
+.cursor/
+skills-lock.json
+.eslintcache

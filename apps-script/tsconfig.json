@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "none",
+    "lib": ["ES2019"],
+    "strict": true,
+    "types": [],
+    "outFile": "../build/apps-script/Repara.js",
+    "skipLibCheck": true
+  },
+  "files": ["src/runtime.d.ts", "src/Repara.ts"]
+}

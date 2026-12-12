@@ -1,32 +1,34 @@
 # Arquitectura inicial de REPARA
 
-La propuesta separa presentación, reglas de negocio y persistencia. Next.js sirve la aplicación; Google Apps Script aplica las reglas de negocio; Google Sheets almacena los datos. Esta arquitectura está documentada, sin servicios provisionados ni conectados.
+Actualización 2026-11-11: backend en TypeScript separado en `apps-script/backend/`, compilado con esbuild a JavaScript V8. Se conserva el inicializador `Repara.gs` y se añade `Backend.gs`. El usuario confirmó esquema válido y clave ImgBB configurada en Script Properties. El backend y adaptador del navegador están implementados; acceso real sujeto a benchmark en Apps Script, primer administrador y prueba CORS desde el origen final. Fotos autorizadas para administrador/técnico asignado con referencias en Actividad; avance técnico secuencial hasta listo, cierre/retroceso administrativos y cancelación directa administrativa o por aprobación de una solicitud técnica (2026-12-09, derivada de Actividad sin columnas nuevas). Detalles y límites en [backend-auth-review.md](backend-auth-review.md); estas decisiones sustituyen los pendientes equivalentes de la arquitectura inicial.
+
+Next.js genera el frontend estático; Google Apps Script aplica las reglas de negocio y Google Sheets almacena los datos. El backend está implementado y cargado en el editor de Apps Script; el usuario proporcionó las hojas reales y la API quedó habilitada tras validar el transporte (ver [backend-auth-review.md](backend-auth-review.md)). La publicación pública del frontend sigue pendiente.
 
 ## Capas y flujo previsto
 
-`Navegador → servidor Next.js → Google Apps Script → Google Sheets`
+`Frontend estático en el navegador → Google Apps Script → Google Sheets`
 
 | Capa | Decisión inicial |
 | --- | --- |
 | Presentación | Next.js con TypeScript y Tailwind CSS; pantallas organizadas por módulo |
-| Servidor web | Rutas de servidor Next.js como entrada para la interfaz y adaptador al backend |
+| Exportación | `output: "export"`; alojamiento de archivos de `out/`. Sin rutas de servidor Next.js, Server Actions ni proxy privado |
 | Dominio | Apps Script valida identidad verificable, permisos, entradas y transiciones antes de operar |
 | Persistencia | Sheets con pestañas por entidad y acceso centralizado desde Apps Script |
 | Contratos | Tipos y esquemas explícitos de solicitudes, respuestas y errores; definición pendiente |
 | Imágenes | Apps Script sube las imágenes a ImgBB; API Key almacenada en Script Properties |
 
-El navegador no accede directamente a Sheets ni recibe credenciales de servicios. Next.js puede validar temprano para mejorar la experiencia, pero Apps Script vuelve a autorizar cada operación. El mecanismo seguro para transmitir y verificar identidad es una decisión pendiente y bloquea la implementación del acceso real.
+El navegador no accede directamente a Sheets ni recibe claves de servicios. Apps Script autoriza cada operación. El transporte seguro navegador–Apps Script, incluidos POST, CORS, redirecciones y representación de sesión, debe probarse antes del acceso real. No suponer cookies HttpOnly propias ni cabeceras arbitrarias en `doPost`. `no-cors` no permite verificar la respuesta y no resuelve la integración.
 
 ## Organización futura del código
 
-Estas rutas son una propuesta; no se crean en la fase documental.
+La base ya contiene `src/app/`, `src/features/` y `src/contracts/`; las demás rutas se crearán dentro de las tareas asignadas.
 
 | Ruta | Contenido previsto |
 | --- | --- |
-| `src/app/` | Páginas, layouts y rutas de servidor de Next.js |
+| `src/app/` | Páginas y layouts exportables estáticamente |
 | `src/features/` | Interfaz y lógica de presentación por módulo |
 | `src/components/` | Componentes visuales compartidos |
-| `src/lib/server/` | Sesión y adaptador de comunicación con Apps Script |
+| `src/lib/api/` | Futuro adaptador del navegador a Apps Script, sin secretos |
 | `src/contracts/` | Contratos de datos y validación compartida cuando sea compatible |
 | `apps-script/` | Backend, autorización, servicios de negocio y repositorios de Sheets |
 | `tests/` | Pruebas de permisos, contratos y flujos principales |
@@ -51,11 +53,13 @@ Se conserva la distribución documentada de siete hojas de negocio: Usuarios, T�
 
 El detalle de un modelo anterior fuera de estos documentos no está disponible en el repositorio. Esta revisión mantiene las siete entidades aquí documentadas más `Sessions`; cualquier diferencia posterior en sus nombres o distribución debe explicarse antes de modificar el diseño. Las referencias de imágenes aún no tienen representación definitiva y no justifican agregar otra hoja en esta fase.
 
+Las solicitudes de cancelación tampoco agregan hojas ni columnas: se derivan de Actividad. Una fila `repairs.cancel_request` en fase committed abre la solicitud; `repairs.cancel_approve`, `repairs.cancel_reject` o el cierre administrativo de la reparación (estado entregado o cancelado) la resuelven. El orden del ledger, escrito bajo ScriptLock, determina la solicitud vigente. El estado pendiente se consulta con la lectura `repairs.cancellation` y nunca se toma de un campo de Reparaciones.
+
 El catálogo inicial de tipos de dispositivo es `smartphone`, `tablet`, `laptop`, `desktop`, `smartwatch` y `other`. El backend validará estos valores.
 
 Dashboard se deriva de las reparaciones visibles al usuario. El dispositivo se documenta inicialmente dentro de la reparación; una entidad independiente dependerá de los requisitos de historial por dispositivo.
 
-Los identificadores no dependen de posiciones de filas. La relación entre técnico y usuario permite resolver la asignación desde la identidad autenticada. Moneda y representación del costo final se definirán antes de crear el esquema definitivo.
+Los identificadores no dependen de filas. La relación técnico–usuario resuelve la asignación desde la identidad autenticada. Moneda USD; precisión y representación monetaria pendientes antes de persistir costos.
 
 ## Autorización
 
@@ -63,8 +67,9 @@ Los identificadores no dependen de posiciones de filas. La relación entre técn
 - El técnico solo consulta reparaciones asignadas y opera sobre ellas para diagnóstico y transiciones autorizadas.
 - El técnico puede crear clientes y reparaciones. Al crear una reparación, Apps Script resuelve su identidad autenticada y la asigna automáticamente al técnico correspondiente; no permite elegir otro técnico mediante la solicitud.
 - Solo el administrador puede elegir la asignación o reasignar reparaciones. La asignación automática al creador técnico es una operación del backend, no un permiso de asignación libre.
-- Solo el administrador puede establecer o modificar `final_cost`, tanto al crear como al actualizar. `estimated_cost` es opcional y sus permisos de modificación están pendientes.
+- Solo el administrador puede establecer o modificar `final_cost`. El técnico puede registrar `estimated_cost` al crear y actualizarlo en sus reparaciones asignadas.
 - El técnico no puede eliminar reparaciones ni consultar reparaciones ajenas, aunque conozca sus identificadores.
+- El técnico asignado puede solicitar la cancelación de su reparación; solo el administrador aprueba (cancela) o rechaza la solicitud. La cancelación directa sigue siendo administrativa y el técnico no puede cambiar el estado a cancelado.
 - Los filtros de acceso se aplican antes de devolver registros, métricas o actividad. Una consulta individual también verifica la asignación vigente.
 - Los campos modificables se definen por operación y rol; no se aplican objetos arbitrarios recibidos del cliente.
 
@@ -74,9 +79,11 @@ La matriz funcional completa está en [requirements.md](requirements.md).
 
 Las sesiones tienen una duración fija de 12 horas desde su creación y no se renuevan automáticamente por actividad. El backend debe comprobar el vencimiento y exigir una nueva autenticación al expirar. `Sessions` conserva los datos necesarios para esta validación; el formato de credenciales de sesión, su protección y el mecanismo de revocación requieren diseño previo.
 
-La autenticación y el almacenamiento seguro de contraseñas deben revisarse antes de implementar. No se ha decidido si las credenciales se gestionarán con un proveedor o con otro mecanismo, ni se prescribe guardar contraseñas en Sheets.
+Acceso propio por correo y contraseña de mínimo 8 caracteres, exclusivamente Apps Script y Sheets. Hash, sal y parámetros versionados en Usuarios, nunca en respuestas. Algoritmo pendiente de validar seguridad, compatibilidad y rendimiento; no reducir parámetros para superar cuotas. Ver [tareas de arranque](tasks/01-arranque.md).
 
-Flujo de imágenes previsto: `Navegador → servidor Next.js → Apps Script → ImgBB`. Apps Script obtiene la API Key de Script Properties y realiza la subida. La clave no se envía al navegador, no se incluye en respuestas o registros y no se guarda en Sheets, código fuente ni variables públicas de Next.js. La validación de archivos, permisos y almacenamiento de referencias se definirán antes de implementar; no se conecta ImgBB en esta fase.
+Flujo de imágenes: `Navegador → Apps Script → ImgBB`. API Key exclusivamente en Script Properties, nunca navegador, Git, respuestas, registros o Sheets. Formatos, límites, permisos y referencias pendientes; no conectar ImgBB en esta entrega.
+
+`.env` permanece local e ignorado, pero un compilador puede insertar valores en JavaScript: ningún secreto se referenciará en frontend. Un token personal de sesión es una credencial de ejecución distinta de una clave de servicio; el navegador necesitará presentarlo y debe tratarse su riesgo de exposición a XSS. No prometer que un frontend estático oculta su propia credencial de sesión a todo código del navegador.
 
 ## Consistencia y trazabilidad
 
@@ -95,11 +102,11 @@ La escritura de datos y su actividad asociada debe contemplar fallos parciales. 
 | Sesiones e imágenes | Vencimiento fijo a las 12 horas sin renovación automática y subida a ImgBB sin exponer la API Key |
 | Calidad estática | Comprobación de tipos, lint y compilación una vez exista el proyecto ejecutable |
 
-## Secuencia de implementación posterior
+## Secuencia de implementación
 
 1. Revisar autenticación y almacenamiento seguro de contraseñas; resolver protección de sesiones, estados y contratos de API con los requisitos pendientes.
-2. Preparar la base del proyecto y datos simulados, cuando se autoricen dependencias.
+2. Preparar la base estática y datos ficticios con las dependencias ya autorizadas; validar exportación.
 3. Desarrollar interfaz y backend en tareas con archivos separados y contratos acordados.
 4. Integrar y verificar permisos, errores y concurrencia en un entorno de pruebas autorizado.
 
-El alojamiento, las cuentas Google, los identificadores de Sheets, las credenciales y el despliegue de Apps Script todavía no están configurados.
+El despliegue de Apps Script, las cuentas Google y las credenciales ya existen fuera de Git; los identificadores de Sheets no se guardan en el repositorio. La publicación del frontend, su alojamiento definitivo y la validación del origen HTTPS de producción siguen pendientes.

@@ -27,8 +27,9 @@ Los roles son un plan de colaboración; no implican que existan trabajadores act
 - Administrador: gestión completa de todos los módulos y registros.
 - Técnico: consultar únicamente reparaciones asignadas a su usuario; crear clientes y reparaciones; registrar diagnósticos y ejecutar transiciones de estado expresamente autorizadas en sus reparaciones asignadas.
 - El backend asigna automáticamente cada reparación creada por un técnico al técnico correspondiente a su identidad autenticada. El técnico no puede elegir otro técnico al crearla.
-- Solo el administrador puede elegir la asignación o reasignar reparaciones, y establecer o modificar `final_cost`. La asignación automática del backend al crear es la excepción explícita a la asignación administrativa.
+- Solo el administrador puede elegir la asignación o reasignar reparaciones, y establecer o modificar `final_cost`. La asignación automática del backend al crear es la excepción explícita a la asignación administrativa. El técnico asignado puede consultar `final_cost` en solo lectura; nunca modificarlo.
 - El técnico no puede consultar reparaciones ajenas ni eliminar reparaciones.
+- Cancelación: el técnico asignado solo puede SOLICITAR la cancelación de su reparación; el administrador aprueba (cancela) o rechaza la solicitud. La cancelación directa, la entrega y los retrocesos siguen siendo administrativos. La solicitud pendiente se deriva del historial de Actividad, sin columnas nuevas.
 - Clientes: `first_name`, `last_name` y `phone` obligatorios; `email` opcional. Reparaciones: `estimated_cost` opcional; tipos iniciales `smartphone`, `tablet`, `laptop`, `desktop`, `smartwatch` y `other`.
 - Las sesiones duran 12 horas sin renovación automática. Revisar autenticación y almacenamiento seguro de contraseñas antes de implementarlos.
 - Mantener las siete hojas de negocio documentadas más `Sessions`. Explicar cualquier distribución alternativa antes de cambiar el diseño.
@@ -46,6 +47,16 @@ Los roles son un plan de colaboración; no implican que existan trabajadores act
 - No declarar pruebas aprobadas si no se ejecutaron. Indicar cuando aún no existe infraestructura de pruebas.
 - Actualizar la documentación cuando cambien arquitectura, alcance o permisos.
 
-## Límite de la fase inicial
+## Alcance vigente autorizado
 
-En esta fase solo se autoriza Git y documentación inicial. No implementar funcionalidades, instalar dependencias, conectar servicios externos, crear trabajadores, realizar commits ni hacer pushes. Una instrucción posterior del usuario puede ampliar este alcance.
+Actualización de sesión (2026-11-11): el usuario autorizó trabajar con los recursos reales de Sheets y Apps Script que proporcionó y cargar el backend en el editor. No autoriza commits, pushes ni publicación pública de una aplicación web. También aprobó fotos para administrador y técnico actualmente asignado, y avance técnico secuencial hasta listo para entrega; entrega, retrocesos y cancelación (directa o aprobando una solicitud técnica) quedan reservados al administrador. Estas decisiones sustituyen los pendientes equivalentes de abajo.
+
+El usuario autorizó implementación local y dependencias necesarias. Commits, pushes, despliegues y conexiones a servicios reales siguen sin autorización. Las sesiones creadas por el usuario se coordinan mediante entregas explícitas; no asumir acceso automático ni crear sesiones duplicadas.
+
+- Frontend estático Next.js, TypeScript y Tailwind, sin rutas de servidor ni secretos de compilación.
+- Diseño minimalista inspirado en Apple, superficies tipo Liquid Glass y oscuro por defecto; contraste, teclado y movimiento reducido obligatorios.
+- Acceso por correo y contraseña de mínimo 8 caracteres, exclusivamente Apps Script y Sheets. Hash seguro con sal; algoritmo y transporte pendientes de validación antes del acceso real.
+- Técnicos: búsqueda de clientes por nombre, apellido o teléfono; devolver solo esos campos y el ID de selección. No concede listado general ni reparaciones ajenas.
+- Costos en USD; técnico puede registrar el estimado al crear y actualizarlo en sus reparaciones asignadas. Solo administrador modifica `final_cost`.
+- Estados aprobados: recibido, en diagnóstico, esperando aprobación, en reparación, listo para entrega, entregado y cancelado. Técnico asignado puede avanzar recibido → en diagnóstico → esperando aprobación → en reparación → listo para entrega y solicitar la cancelación; solo administrador entrega, cancela (directamente o aprobando la solicitud), rechaza la solicitud o retrocede.
+- `.env` local e ignorado por Git. Ningún secreto en navegador o exportación; claves de servicios exclusivamente en Script Properties.
